@@ -145,16 +145,11 @@ struct RemoteView: View {
     private static let pictureEdges: Edge.Set = [.top, .horizontal]
     #endif
 
-    /// The system's paste button: reading the clipboard through it needs no permission prompt.
     private var pasteButton: some View {
-        PasteButton(payloadType: String.self) { strings in
-            guard let text = strings.first else { return }
-            Task { @MainActor in
-                onActivate()
-                connection.input.paste(text)
-            }
+        Button("Paste on the computer", systemImage: "doc.on.clipboard") {
+            onActivate()
+            connection.input.pasteDeviceClipboard()
         }
-        .accessibilityLabel("Paste on the computer")
     }
 
     private var keyboardButton: some View {

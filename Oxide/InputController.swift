@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import OxideKit
 import Observation
+import UIKit
 import os
 
 let inputLog = Logger(subsystem: "com.ulfschnabel.duodesk", category: "input")
@@ -232,6 +233,19 @@ final class InputController {
 
     func ctrlAltDel() {
         send([Input.ctrlAltDel])
+    }
+
+    /// The Paste button: this device's clipboard text to the host. Reading it
+    /// asks the user first ("Allow Paste?") unless Settings allows it; the
+    /// system's PasteButton, which wouldn't ask, ignores taps on top of the
+    /// remote screen.
+    func pasteDeviceClipboard() {
+        guard clipboardShared, UIPasteboard.general.hasStrings else {
+            inputLog.notice("paste: nothing to paste (shared: \(self.clipboardShared))")
+            return
+        }
+        guard let text = UIPasteboard.general.string else { return }  // the user declined
+        paste(text)
     }
 
     /// Text from this device's clipboard: onto the host's clipboard, then the

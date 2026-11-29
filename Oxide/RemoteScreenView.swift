@@ -684,12 +684,8 @@ struct AccessoryBar: View {
                 key("del") { input.press(.delete) }
                 key("ctrl·alt·del") { input.ctrlAltDel() }
                 if input.clipboardShared {
-                    PasteButton(payloadType: String.self) { strings in
-                        guard let text = strings.first else { return }
-                        Task { @MainActor in input.paste(text) }
-                    }
-                    .labelStyle(.iconOnly)
-                    .accessibilityLabel("Paste on the computer")
+                    key(symbol: "doc.on.clipboard") { input.pasteDeviceClipboard() }
+                        .accessibilityLabel("Paste on the computer")
                 }
             }
             .padding(.horizontal, 8)
