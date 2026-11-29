@@ -13,7 +13,19 @@ let package = Package(
     targets: [
         .target(
             name: "OxideKit",
-            dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
+            dependencies: ["CZstd", .product(name: "SwiftProtobuf", package: "swift-protobuf")]
+        ),
+        // zstd's decompressor (BSD): RustDesk hosts compress clipboard text with it.
+        .target(
+            name: "CZstd",
+            exclude: ["README.md", "LICENSE"],
+            cSettings: [
+                .headerSearchPath("lib"),
+                .headerSearchPath("lib/common"),
+                .define("ZSTD_DISABLE_ASM"),
+                .define("ZSTD_LEGACY_SUPPORT", to: "0"),
+                .define("XXH_NAMESPACE", to: "OXIDE_ZSTD_"),
+            ]
         ),
         .testTarget(
             name: "OxideKitTests",

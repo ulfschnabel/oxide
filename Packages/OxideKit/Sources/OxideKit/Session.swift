@@ -29,6 +29,8 @@ public enum SessionEvent: Sendable, Equatable {
     case switchDisplay(Hbb_SwitchDisplay)
     /// The host's display list changed (a monitor added, moved or resized).
     case displays([Hbb_DisplayInfo])
+    /// The host's clipboard changed: its text (only text is shared).
+    case clipboard(String)
     /// The host ended the session on purpose, with its reason; `closed` follows.
     case hostClosed(String)
     /// The connection ended; the reason is the error, if it broke.
@@ -47,14 +49,17 @@ public actor Session {
     private let password: String
     private let clientName: String
     private let sessionID: UInt64
+    private let shareClipboard: Bool
     private var decoder = FrameDecoder(maxLength: 64 << 20)
     private var loggedIn = false
 
     /// A reconnect passes the session id of the connection it replaces:
     /// the host then lets it back in on the password that one used.
+    /// Without `shareClipboard` the host neither sends its clipboard nor takes this one's.
     public init(transport: Transport, host: String, password: String, clientName: String = "Oxide",
-                sessionID: UInt64 = Session.newID()) {
+                sessionID: UInt64 = Session.newID(), shareClipboard: Bool = true) {
         self.transport = transport
+        self.shareClipboard = shareClipboard
         self.sessionID = sessionID
         self.host = host
         self.password = password
@@ -116,6 +121,10 @@ public actor Session {
             return deliver(frame)
         case .cursorPosition(let p):
             emit.yield(.cursorPosition(x: p.x, y: p.y))
+        case .clipboard(let clip):
+            if let text = ClipboardText.text(in: clip) { emit.yield(.clipboard(text)) }
+        case .multiClipboards(let clips):
+            if let text = ClipboardText.text(in: clips) { emit.yield(.clipboard(text)) }
         case .misc(let misc):
             switch misc.union {
             case .switchDisplay(let s):
@@ -169,6 +178,7 @@ public actor Session {
                     $0.prefer = .h264
                 }
                 $0.disableAudio = .yes
+                if !shareClipboard { $0.disableClipboard = .yes }
                 // The host reports where its cursor is only when asked to; the
                 // trackpad mode follows it when someone else moves it.
                 $0.showRemoteCursor = .yes

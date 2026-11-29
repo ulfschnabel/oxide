@@ -144,7 +144,8 @@ final class RemoteConnection {
             transport = tcp
         }
         let session = Session(transport: transport, host: host, password: password,
-                              clientName: UIDevice.current.name, sessionID: sessionID)
+                              clientName: UIDevice.current.name, sessionID: sessionID,
+                              shareClipboard: UserDefaults.standard.bool(forKey: SettingsKey.shareClipboard))
         generation += 1
         let current = generation
         self.session = session
@@ -267,6 +268,11 @@ final class RemoteConnection {
             input.display = currentDisplay
         case .cursorPosition(let x, let y):
             input.hostCursorMoved(x: x, y: y)
+        case .clipboard(let text):
+            // Copied on the computer: copied here too (only the length goes to the log).
+            guard UserDefaults.standard.bool(forKey: SettingsKey.shareClipboard) else { break }
+            note("clipboard from the host: \(text.count) characters")
+            UIPasteboard.general.string = text
         case .loginFailed(let reason):
             note("login refused: \(reason)")
             finishLogin(.failure(ConnectionProblem.login(reason)))

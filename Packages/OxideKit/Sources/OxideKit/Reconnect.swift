@@ -75,7 +75,7 @@ public enum ConnectionProblem: Error, LocalizedError, Equatable, Sendable {
         case .notFound: "That computer's name couldn't be found. Check the address, or use its IP address."
         case .refused:
             "The computer is there but isn't taking connections on that port. Check that RustDesk is running with direct IP access turned on."
-        case .unreachable: "Couldn't reach the computer. Check that it's on, and on your network or VPN."
+        case .unreachable: "Couldn't reach the computer. Check that it's on and reachable from this device."
         case .localNetworkDenied:
             "Oxide isn't allowed to reach computers on your network. Turn it on in Settings → Privacy & Security → Local Network → Oxide."
         case .login(.wrongPassword): "The password wasn't accepted."

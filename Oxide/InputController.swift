@@ -231,6 +231,20 @@ final class InputController {
         send([Input.ctrlAltDel])
     }
 
+    /// Text from this device's clipboard: onto the host's clipboard, then the
+    /// host's paste shortcut, so it lands where the host's cursor is.
+    func paste(_ text: String) {
+        guard !text.isEmpty else { return }
+        send([Input.clipboard(text)])
+        let shortcut = Input.pasteShortcut(for: platform)
+        // The host sets its clipboard on one thread and presses keys on another:
+        // give the clipboard a moment first.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            self?.send([shortcut])
+        }
+    }
+
     /// How a hardware key went to the host, if it did.
     enum KeySent { case physical, character }
 
@@ -265,7 +279,7 @@ final class InputController {
         send(keys.releaseAll())
     }
 
-    private var physicalKeys: Bool {
+    var physicalKeys: Bool {
         UserDefaults.standard.string(forKey: SettingsKey.keyboardMode) != KeyboardMode.characters.rawValue
     }
 

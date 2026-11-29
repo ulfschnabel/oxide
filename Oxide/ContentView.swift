@@ -487,7 +487,7 @@ struct HomeView: View {
             Text("""
                 Add a computer that runs RustDesk with direct IP access turned on \
                 (RustDesk → Settings → Security → Enable direct IP access). \
-                It needs to be on your network or reachable over your VPN.
+                It needs to be reachable from this device, for example on the same network.
                 """)
         } actions: {
             Button("Add Computer") { adding = true }

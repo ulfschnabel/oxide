@@ -64,6 +64,8 @@ enum SettingsKey {
     static let backgroundGrace = "backgroundGrace"
     /// The built-in demo computer is in the Computers list.
     static let showDemo = "showDemo"
+    /// Text copied on the computer comes to this device, and Paste sends this device's.
+    static let shareClipboard = "shareClipboard"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
@@ -75,6 +77,7 @@ enum SettingsKey {
             keyboardMode: KeyboardMode.keys.rawValue,
             backgroundGrace: 30.0,
             showDemo: true,
+            shareClipboard: true,
         ])
     }
 }
@@ -88,6 +91,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.backgroundGrace) private var backgroundGrace = 30.0
     @AppStorage(SettingsKey.keyboardMode) private var keyboardMode: KeyboardMode = .keys
     @AppStorage(SettingsKey.showDemo) private var showDemo = true
+    @AppStorage(SettingsKey.shareClipboard) private var shareClipboard = true
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -151,6 +155,15 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Share Clipboard", isOn: $shareClipboard)
+                } footer: {
+                    Text("""
+                        Text you copy on the computer is copied on this device too, and Paste sends this \
+                        device's text to the computer. Takes effect when you next connect.
+                        """)
+                }
+
+                Section {
                     Toggle("Show Demo Computer", isOn: $showDemo)
                 } footer: {
                     Text("The demo computer is built into Oxide, to try it out without RustDesk.")
@@ -182,7 +195,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("""
                         Oxide connects directly to computers running RustDesk with direct IP access, \
-                        on your network or VPN. The connection isn't encrypted: don't use it over the open internet.
+                        on your network. The connection isn't encrypted: don't use it over the open internet.
 
                         Oxide is free software and is not affiliated with RustDesk or Purslane Ltd. \
                         It includes RustDesk's protocol definitions, licensed under the AGPL, \

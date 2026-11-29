@@ -36,6 +36,10 @@ public struct DemoDesktop: Sendable {
     public private(set) var strokes: [Stroke] = []
     public private(set) var marks: [Mark] = []
     public private(set) var text = ""
+    /// What the client last put on this computer's clipboard (Ctrl/Win-V types it).
+    private var clipboard = ""
+    /// The text Ctrl/Win-C copied, for the host to send to the client.
+    private var copied: String?
     /// Scrolling, in wheel units (120 a notch; positive is up).
     public private(set) var scrolled = 0
     /// The last shortcut or special key, named ("Ctrl+C", "Left").
@@ -130,6 +134,32 @@ public struct DemoDesktop: Sendable {
         }
     }
 
+    // MARK: Clipboard
+
+    public mutating func receiveClipboard(_ text: String) {
+        clipboard = text
+    }
+
+    /// What was copied since the last call, if anything.
+    public mutating func takeCopied() -> String? {
+        defer { copied = nil }
+        return copied
+    }
+
+    /// A shortcut: paste and copy work, others are named on screen.
+    private mutating func shortcut(_ modifiers: [String], _ key: String) {
+        switch key.uppercased() {
+        case "V":
+            type(clipboard)
+            name(modifiers + ["V"])
+        case "C":
+            copied = text
+            name(modifiers + ["C"])
+        default:
+            name(modifiers + [key])
+        }
+    }
+
     // MARK: Keys
 
     public mutating func handle(_ event: Hbb_KeyEvent) {
@@ -146,7 +176,7 @@ public struct DemoDesktop: Sendable {
             if shortcut.isEmpty {
                 type(String(Character(scalar)))
             } else {
-                name(shortcut.map(Self.name) + [String(Character(scalar)).uppercased()])
+                self.shortcut(shortcut.map(Self.name), String(Character(scalar)).uppercased())
             }
         case .controlKey(let key)?:
             guard event.down || event.press else { return }
@@ -187,7 +217,7 @@ public struct DemoDesktop: Sendable {
         let caps = event.modifiers.contains(.capsLock)
         if ctrl || alt || win {
             let mods = (ctrl ? ["Ctrl"] : []) + (alt ? ["Alt"] : []) + (win ? ["Win"] : [])
-            name(mods + [Self.keyName(hid) ?? Self.character(hid, shift: true, caps: false) ?? "?"])
+            shortcut(mods, Self.keyName(hid) ?? Self.character(hid, shift: true, caps: false) ?? "?")
             return
         }
         switch hid {

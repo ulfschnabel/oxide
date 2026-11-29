@@ -23,6 +23,7 @@ struct RemoteView: View {
     var onActivate: () -> Void = {}
     @AppStorage(SettingsKey.matchResolution) private var matchResolution = true
     @AppStorage(SettingsKey.textSize) private var textSize: TextSize = .balanced
+    @AppStorage(SettingsKey.shareClipboard) private var shareClipboard = true
     @State private var showSettings = false
     @State private var showHelp = false
     @State private var askPassword = false
@@ -85,6 +86,7 @@ struct RemoteView: View {
                     Button(modeTitle, systemImage: modeSymbol) { input.cycleMode() }
                     Button("Help", systemImage: "questionmark") { showHelp = true }
                     Button("Settings", systemImage: "gearshape") { showSettings = true }
+                    if shareClipboard { pasteButton }
                     keyboardButton
                     Button("Disconnect", systemImage: "xmark") { close() }
                 }
@@ -143,6 +145,18 @@ struct RemoteView: View {
     #else
     private static let pictureEdges: Edge.Set = [.top, .horizontal]
     #endif
+
+    /// The system's paste button: reading the clipboard through it needs no permission prompt.
+    private var pasteButton: some View {
+        PasteButton(payloadType: String.self) { strings in
+            guard let text = strings.first else { return }
+            Task { @MainActor in
+                onActivate()
+                connection.input.paste(text)
+            }
+        }
+        .accessibilityLabel("Paste on the computer")
+    }
 
     private var keyboardButton: some View {
         Button("Keyboard", systemImage: connection.input.keyboardShown ? "keyboard.chevron.compact.down" : "keyboard") {

@@ -529,6 +529,9 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         var unhandled = Set<UIPress>()
         for press in presses {
+            // ⌘V goes to the system's paste action (paste(_:) below), which may read the clipboard.
+            // Not with physical keys: ⌘ is already down on the host there (alone, Win opens Start).
+            if !input.physicalKeys, let key = press.key, Self.isPasteShortcut(key) { unhandled.insert(press); continue }
             guard let key = press.key,
                   let sent = input.keyDown(hidUsage: key.keyCode.rawValue, characters: key.characters,
                                            charactersIgnoringModifiers: key.charactersIgnoringModifiers,
@@ -584,6 +587,25 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
             }
         }
         return unhandled
+    }
+
+    private static func isPasteShortcut(_ key: UIKey) -> Bool {
+        UserDefaults.standard.bool(forKey: SettingsKey.shareClipboard)
+            && key.charactersIgnoringModifiers.lowercased() == "v"
+            && key.modifierFlags.intersection([.command, .control, .alternate, .shift]) == .command
+    }
+
+    // ⌘V and Edit > Paste: this device's clipboard to the host (no prompt: the user asked to paste).
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(paste(_:)) {
+            return UserDefaults.standard.bool(forKey: SettingsKey.shareClipboard) && UIPasteboard.general.hasStrings
+        }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    override func paste(_ sender: Any?) {
+        guard let text = UIPasteboard.general.string else { return }
+        input.paste(text)
     }
 
     private static func modifiers(_ flags: UIKeyModifierFlags) -> [Hbb_ControlKey] {
@@ -661,6 +683,14 @@ struct AccessoryBar: View {
                 .buttonStyle(.glass)
                 key("del") { input.press(.delete) }
                 key("ctrl·alt·del") { input.ctrlAltDel() }
+                if UserDefaults.standard.bool(forKey: SettingsKey.shareClipboard) {
+                    PasteButton(payloadType: String.self) { strings in
+                        guard let text = strings.first else { return }
+                        Task { @MainActor in input.paste(text) }
+                    }
+                    .labelStyle(.iconOnly)
+                    .accessibilityLabel("Paste on the computer")
+                }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)

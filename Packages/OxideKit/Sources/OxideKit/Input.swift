@@ -104,6 +104,21 @@ public enum Input {
         keyEvent { $0.seq = text }
     }
 
+    /// Text for the host's clipboard (sent uncompressed, which hosts accept).
+    public static func clipboard(_ text: String) -> Hbb_Message {
+        var m = Hbb_Message()
+        m.clipboard = .with {
+            $0.format = .text
+            $0.content = Data(text.utf8)
+        }
+        return m
+    }
+
+    /// The host's own paste shortcut: Command-V on a Mac, Ctrl-V elsewhere.
+    public static func pasteShortcut(for platform: HostPlatform) -> Hbb_Message {
+        character("v", modifiers: [platform == .macOS ? .meta : .control])
+    }
+
     /// The Windows secure attention sequence; the host needs RustDesk
     /// installed as a service for it.
     public static var ctrlAltDel: Hbb_Message {

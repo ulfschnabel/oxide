@@ -178,6 +178,13 @@ public actor DemoHost {
             desktop.handle(e)
         case .keyEvent(let e):
             desktop.handle(e)
+            if let copied = desktop.takeCopied() {
+                var m = Hbb_Message()
+                m.clipboard = .with { $0.format = .text; $0.content = Data(copied.utf8) }
+                try? end.send(m)
+            }
+        case .clipboard(let clip):
+            if let text = ClipboardText.text(in: clip) { desktop.receiveClipboard(text) }
         case .misc(let misc):
             switch misc.union {
             case .changeDisplayResolution(let change):

@@ -9,7 +9,7 @@ struct HelpView: View {
                     Oxide is a client for RustDesk: it controls computers that run RustDesk, and doesn't work on its own. \
                     Install RustDesk (free, rustdesk.com) on each computer, turn on direct IP access in its \
                     Settings → Security, and set a password there. Then add the computer in Oxide by its address on \
-                    your network or VPN. To try Oxide first, open the Demo Computer at the bottom of the list \
+                    your network. To try Oxide first, open the Demo Computer at the bottom of the list \
                     (Show Demo Computer in Settings).
                     """)
             } header: {
@@ -60,6 +60,15 @@ struct HelpView: View {
                 Label("Keyboard", systemImage: "keyboard")
             } footer: {
                 Text("Shortcuts: tap ctrl, then type the letter: ctrl + c copies. On a Mac host, win is the ⌘ key.")
+            }
+
+            Section {
+                gesture("doc.on.clipboard", "Paste button", "Pastes this device's text on the computer, where its cursor is. Also ⌘V on a hardware keyboard.")
+                gesture("doc.on.doc", "Copy on the computer", "Text you copy there is copied on this device too, ready to paste in other apps.")
+            } header: {
+                Label("Copy and Paste", systemImage: "doc.on.clipboard")
+            } footer: {
+                Text("Text only. Settings → Share Clipboard turns it off.")
             }
 
             Section {

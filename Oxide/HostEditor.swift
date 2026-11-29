@@ -47,7 +47,7 @@ struct HostEditor: View {
                         Text("Use a host name or IP address, optionally with :port (1–65535).")
                             .foregroundStyle(.red)
                     } else {
-                        Text("The computer's address on your network or VPN. RustDesk's direct IP port is 21118 unless you changed it.")
+                        Text("The computer's address on your network. RustDesk's direct IP port is 21118 unless you changed it.")
                     }
                 }
 
