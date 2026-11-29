@@ -23,7 +23,6 @@ struct RemoteView: View {
     var onActivate: () -> Void = {}
     @AppStorage(SettingsKey.matchResolution) private var matchResolution = true
     @AppStorage(SettingsKey.textSize) private var textSize: TextSize = .balanced
-    @AppStorage(SettingsKey.shareClipboard) private var shareClipboard = true
     @State private var showSettings = false
     @State private var showHelp = false
     @State private var askPassword = false
@@ -86,7 +85,7 @@ struct RemoteView: View {
                     Button(modeTitle, systemImage: modeSymbol) { input.cycleMode() }
                     Button("Help", systemImage: "questionmark") { showHelp = true }
                     Button("Settings", systemImage: "gearshape") { showSettings = true }
-                    if shareClipboard { pasteButton }
+                    if connection.input.clipboardShared { pasteButton }
                     keyboardButton
                     Button("Disconnect", systemImage: "xmark") { close() }
                 }

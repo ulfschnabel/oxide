@@ -52,6 +52,9 @@ final class InputController {
     /// Hardware keys down on the host (physical-keys mode).
     private var keys = HeldKeys(platform: .other)
 
+    /// The session shares the clipboard (Settings → Share Clipboard when it connected).
+    var clipboardShared = false
+
     /// The host's platform, from the login: it decides the key codes.
     var platform: HostPlatform {
         get { keys.platform }
@@ -234,7 +237,9 @@ final class InputController {
     /// Text from this device's clipboard: onto the host's clipboard, then the
     /// host's paste shortcut, so it lands where the host's cursor is.
     func paste(_ text: String) {
-        guard !text.isEmpty else { return }
+        // Without it the host ignores the text, and its paste shortcut would paste its own clipboard.
+        inputLog.notice("paste: \(text.count) characters, clipboard shared: \(self.clipboardShared)")
+        guard clipboardShared, !text.isEmpty else { return }
         send([Input.clipboard(text)])
         let shortcut = Input.pasteShortcut(for: platform)
         // The host sets its clipboard on one thread and presses keys on another:

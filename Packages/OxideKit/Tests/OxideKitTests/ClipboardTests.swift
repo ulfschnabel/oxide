@@ -15,6 +15,13 @@ struct ClipboardTests {
         #expect(throws: Zstd.Failure.self) { try Zstd.decompress(compressedSample.prefix(20)) }
     }
 
+    @Test func twoFramesAreOneTextButATruncatedSecondFails() throws {
+        // "one" and "two two two two", one frame each (16 bytes, then the rest).
+        let frames = Data(base64Encoded: "KLUv/QRYGQAAb25l9qEIJCi1L/0EWFUAACB0d28gAQAbjgjkIDAT")!
+        #expect(try Zstd.decompress(frames) == Data("onetwo two two two".utf8))
+        #expect(throws: Zstd.Failure.self) { try Zstd.decompress(frames.dropLast(3)) }
+    }
+
     @Test func textFromAClipboardMessage() {
         let plain = Hbb_Clipboard.with { $0.format = .text; $0.content = Data("héllo".utf8) }
         #expect(ClipboardText.text(in: plain) == "héllo")

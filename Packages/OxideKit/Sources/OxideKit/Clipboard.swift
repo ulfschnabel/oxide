@@ -29,7 +29,7 @@ public enum Zstd {
                 if ZSTD_isError(result) != 0 { throw Failure.corrupt(String(cString: ZSTD_getErrorName(result))) }
                 output.append(contentsOf: chunk[..<produced])
                 guard output.count <= maxOutput else { throw Failure.tooLarge }
-                if result == 0 { finished = true }  // a frame ended
+                finished = result == 0  // the last frame so far is complete
                 // Stop once all input is used and nothing more came out.
                 if input.pos == input.size, produced < chunk.count { break }
             }
