@@ -151,6 +151,14 @@ final class InputController {
         applyPointerButtons()
     }
 
+    /// The GameController buttons are no longer this session's (its window
+    /// closed): their releases won't come here.
+    func releaseExtraButtons() {
+        guard !extraButtons.isEmpty else { return }
+        extraButtons = []
+        applyPointerButtons()
+    }
+
     private var touchButtons: Set<MouseButton> = []
     private var extraButtons: Set<MouseButton> = []
 

@@ -109,9 +109,6 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
         addButtons()
         addGestures()
         addInteraction(UIPointerInteraction(delegate: self))
-        #if targetEnvironment(macCatalyst)
-        watchMice()
-        #endif
         softInput.onResign = { [weak self] in self?.input.keyboardShown = false }
         NotificationCenter.default.addObserver(self, selector: #selector(appWillResignActive),
                                                name: UIApplication.willResignActiveNotification, object: nil)
@@ -386,6 +383,9 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
         // A trackpad's tap-to-click has no button in its mask: it's the left one.
         let mask = ended ? 0 : (event?.buttonMask.rawValue).map { $0 == 0 ? 1 : $0 } ?? 1
         let pressed = MouseButton.pressed(inMask: mask)
+        // Hover ends while a button is down and may not begin again until the
+        // pointer moves: a click says where the pointer is too.
+        pointerInside = bounds.contains(point)
         input.pointerMoved(to: point)
         input.pointerButtons(pressed, at: point)
     }
@@ -418,37 +418,58 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
     #if targetEnvironment(macCatalyst)
     /// On a Mac only the primary button arrives as a touch; a secondary click
     /// becomes a context-menu request. The others come from GameController's
-    /// mouse, while the pointer is over the picture in the front window.
-    private func watchMice() {
+    /// mouse, whose button handlers every session window shares: the router
+    /// gives a press to the one whose picture the pointer is over in the front
+    /// window.
+    private static let mouseRouter = MouseButtonRouter()
+    private static var miceWatched = false
+    private var routerToken: MouseButtonRouter.Token?
+
+    private static func watchMice() {
+        guard !miceWatched else { return }
+        miceWatched = true
         GCMouse.mice().forEach(watch)
         NotificationCenter.default.addObserver(self, selector: #selector(mouseConnected),
                                                name: .GCMouseDidConnect, object: nil)
+        // Inactive, GameController reports nothing: releases would be lost.
+        NotificationCenter.default.addObserver(self, selector: #selector(releaseMouseButtons),
+                                               name: UIApplication.willResignActiveNotification, object: nil)
     }
 
-    @objc private func mouseConnected(_ note: Notification) {
+    @objc private static func releaseMouseButtons() { mouseRouter.releaseAll() }
+
+    @objc private static func mouseConnected(_ note: Notification) {
         if let mouse = note.object as? GCMouse { watch(mouse) }
     }
 
-    private func watch(_ mouse: GCMouse) {
+    private static func watch(_ mouse: GCMouse) {
         guard let m = mouse.mouseInput else { return }
         let buttons: [(GCControllerButtonInput?, MouseButton)] = [
             (m.rightButton, .right), (m.middleButton, .middle),
             (m.auxiliaryButtons?.first, .back), (m.auxiliaryButtons?.dropFirst().first, .forward),
         ]
         for (control, button) in buttons {
-            control?.pressedChangedHandler = { [weak self] _, _, pressed in
-                MainActor.assumeIsolated { self?.extraButton(button, pressed: pressed) }
+            control?.pressedChangedHandler = { _, _, pressed in
+                MainActor.assumeIsolated { mouseRouter.button(button, pressed: pressed) }
             }
         }
     }
 
-    private func extraButton(_ button: MouseButton, pressed: Bool) {
-        // A press elsewhere isn't for the host; a release always goes, so
-        // nothing stays down.
-        if pressed {
-            guard pointerInside, window?.isKeyWindow == true else { return }
+    /// In a window: this session takes the extra buttons when the pointer is over it.
+    private func routeMouseButtons() {
+        if window != nil, routerToken == nil {
+            Self.watchMice()
+            routerToken = Self.mouseRouter.add(
+                accepts: { [weak self] in
+                    guard let self else { return false }
+                    return self.pointerInside && self.window?.isKeyWindow == true
+                },
+                handle: { [weak self] button, down in self?.input.extraButton(button, down: down) })
+        } else if window == nil, let token = routerToken {
+            Self.mouseRouter.remove(token)
+            routerToken = nil
+            input.releaseExtraButtons()
         }
-        input.extraButton(button, down: pressed)
     }
     #endif
 
@@ -498,6 +519,9 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil { dropPresses() }
+        #if targetEnvironment(macCatalyst)
+        routeMouseButtons()
+        #endif
         takeKeys()
     }
 
