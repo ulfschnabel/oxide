@@ -195,11 +195,13 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
 
         tap.require(toFail: twoTap)
         pan.require(toFail: hold)
-        for g in [pan, scroll, wheel, tap, twoTap, hold, pinch, next, previous, hover] {
+        let all: [UIGestureRecognizer] = [pan, scroll, wheel, tap, twoTap, hold, pinch, next, previous, hover]
+        for g in all {
             g.delegate = self
             addGestureRecognizer(g)
         }
     }
+
 
     /// With buttons the screen is a trackpad too.
     private var gestureMode: InputController.Mode { input.mode == .touch ? .touch : .trackpad }
@@ -386,6 +388,7 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
         // Hover ends while a button is down and may not begin again until the
         // pointer moves: a click says where the pointer is too.
         pointerInside = bounds.contains(point)
+        lastPointer = point
         input.pointerMoved(to: point)
         input.pointerButtons(pressed, at: point)
     }
@@ -406,7 +409,8 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
         switch g.state {
         case .began, .changed:
             pointerInside = true
-            input.pointerMoved(to: g.location(in: self))
+            lastPointer = g.location(in: self)
+            input.pointerMoved(to: lastPointer)
         default:
             pointerInside = false
         }
@@ -414,6 +418,8 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
 
     /// The pointer is over the picture (hovering or with a button down).
     private var pointerInside = false
+    /// Where a hardware pointer last was in this view.
+    private var lastPointer: CGPoint = .zero
 
     #if targetEnvironment(macCatalyst)
     /// On a Mac only the primary button arrives as a touch; a secondary click
@@ -464,12 +470,63 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
                     guard let self else { return false }
                     return self.pointerInside && self.window?.isKeyWindow == true
                 },
-                handle: { [weak self] button, down in self?.input.extraButton(button, down: down) })
+                handle: { [weak self] button, down in self?.extraButton(button, down: down) })
         } else if window == nil, let token = routerToken {
             Self.mouseRouter.remove(token)
             routerToken = nil
             input.releaseExtraButtons()
+            heldExtra = []
+            followScreenPointer(false)
         }
+    }
+
+    private var heldExtra: Set<MouseButton> = []
+
+    private func extraButton(_ button: MouseButton, down: Bool) {
+        // The release goes where the pointer is now, not a frame ago.
+        if !down { followTick() }
+        if down { heldExtra.insert(button) } else { heldExtra.remove(button) }
+        followScreenPointer(!heldExtra.isEmpty)
+        input.extraButton(button, down: down)
+    }
+
+    // While the right or middle button is down a Mac tells the app nothing
+    // about the pointer (no hover, no touches): its screen position is
+    // followed each frame instead, from where the press was.
+
+    private var follow: ScreenPointer?
+    private var followLink: CADisplayLink?
+
+    private func followScreenPointer(_ on: Bool) {
+        if on, followLink == nil, let screen = Self.screenPointer() {
+            // Scaled to match iPad, a view point is 0.77 screen points.
+            let scale: CGFloat = traitCollection.userInterfaceIdiom == .mac ? 1 : 1 / 0.77
+            follow = ScreenPointer(view: lastPointer, screen: screen, scale: scale)
+            let link = CADisplayLink(target: self, selector: #selector(followTick))
+            link.add(to: .main, forMode: .common)
+            followLink = link
+        } else if !on {
+            followLink?.invalidate()
+            followLink = nil
+            follow = nil
+        }
+    }
+
+    @objc private func followTick() {
+        guard let follow, let screen = Self.screenPointer() else { return }
+        let p = follow.viewPoint(screen: screen)
+        guard p != lastPointer else { return }
+        lastPointer = p
+        // Hover ended at the press: this says whether another button's press is for us.
+        pointerInside = bounds.contains(p)
+        input.pointerMoved(to: p)
+    }
+
+    /// NSEvent.mouseLocation: the pointer on the screen, y up (AppKit, at run time).
+    private static func screenPointer() -> CGPoint? {
+        guard let event = NSClassFromString("NSEvent") as? NSObject.Type,
+              let value = event.value(forKey: "mouseLocation") as? NSValue else { return nil }
+        return value.cgPointValue
     }
     #endif
 
