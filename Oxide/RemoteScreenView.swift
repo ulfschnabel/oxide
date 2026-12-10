@@ -59,7 +59,8 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
         }
     }
     private let placeholderView = UIImageView()
-    /// Left and right mouse buttons along the bottom, in buttons mode.
+    /// Left and right mouse buttons in the bottom-left corner, in buttons mode:
+    /// the left thumb clicks, the right one moves the pointer.
     private let buttonBar = UIStackView()
     /// The zoom the last layout used.
     private(set) var laidOutViewport = Viewport()
@@ -322,12 +323,14 @@ final class RemoteScreenView: UIView, UIGestureRecognizerDelegate, UIPointerInte
         buttonBar.translatesAutoresizingMaskIntoConstraints = false
         buttonBar.isHidden = true
         addSubview(buttonBar)
+        // Thumb-sized, within reach of the left thumb; the rest of the screen
+        // is trackpad for the right one.
         NSLayoutConstraint.activate([
-            buttonBar.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 12),
-            buttonBar.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -12),
+            buttonBar.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16),
             // Above the keyboard when it's up.
-            buttonBar.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor, constant: -8),
-            buttonBar.heightAnchor.constraint(equalToConstant: 64),
+            buttonBar.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor, constant: -16),
+            left.widthAnchor.constraint(equalToConstant: 64),
+            buttonBar.heightAnchor.constraint(equalToConstant: 56),
         ])
     }
 

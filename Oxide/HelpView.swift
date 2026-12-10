@@ -29,7 +29,7 @@ struct HelpView: View {
             }
 
             Section {
-                Text("Trackpad mode with Left and Right mouse buttons along the bottom, like a laptop.")
+                Text("Trackpad mode with Left and Right mouse buttons in the bottom-left corner: move with your right thumb, click or hold with your left.")
                     .foregroundStyle(.secondary)
                 gesture("computermouse", "Hold Left, move another finger", "Drag: select text, move windows, draw")
                 gesture("computermouse", "Hold Right, move another finger", "Right-drag")
