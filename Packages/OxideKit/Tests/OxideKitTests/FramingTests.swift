@@ -32,6 +32,27 @@ struct FramingTests {
         #expect(try decoder.append(bodies.reduce(Data()) { $0 + Framing.encode($1) }) == bodies)
     }
 
+    /// A live picture never ends a read on a frame boundary: some of the next
+    /// frame is always waiting. The decoder must keep only that, not every byte
+    /// since the session started (it once held gigabytes after a night).
+    @Test func keepsOnlyThePartialFrame() throws {
+        let body = Data(repeating: 9, count: 50_000)
+        let frame = Framing.encode(body)
+        let stream = Data((0..<400).flatMap { _ in frame })  // 20 MB
+        let chunk = 65_536 + 7  // never a multiple of the frame size
+        var decoder = FrameDecoder()
+        var frames = 0, most = 0
+        var offset = 0
+        while offset < stream.count {
+            let end = min(offset + chunk, stream.count)
+            frames += try decoder.append(stream[offset..<end]).count
+            most = max(most, decoder.retainedBytes)
+            offset = end
+        }
+        #expect(frames == 400)
+        #expect(most <= frame.count + chunk)
+    }
+
     @Test func rejectsOversizeFrames() {
         var decoder = FrameDecoder(maxLength: 100)
         #expect(throws: FramingError.tooLarge(101)) {

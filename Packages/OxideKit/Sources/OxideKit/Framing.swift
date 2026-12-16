@@ -50,6 +50,16 @@ public struct FrameDecoder: Sendable {
             frames.append(Data(buffer[start..<start + length]))
             buffer.removeFirst(size + length)
         }
+        // `removeFirst` only moves the slice's start: the storage keeps every
+        // consumed byte, and appending grows it further. Copy out what's left
+        // once the consumed part is at least as big (amortized, a byte is
+        // copied at most once more).
+        if buffer.startIndex > 0, buffer.startIndex >= buffer.count {
+            buffer = Data(buffer)
+        }
         return frames
     }
+
+    /// The bytes the buffer's storage spans (what it keeps in memory).
+    var retainedBytes: Int { buffer.endIndex }
 }
